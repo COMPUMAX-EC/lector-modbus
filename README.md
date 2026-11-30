@@ -39,6 +39,17 @@ Copy `config.ini.example` to `config.ini` next to the executable and set your me
 
 Not to be confused with the vibration project ([hydro-vibration-analysis](https://github.com/COMPUMAX-EC/hydro-vibration-analysis)).
 
+## CSV export (time series)
+
+Besides the `.txt` report, each cycle appends one row to `lecturas/lecturas_YYYYMMDD.csv`: a `timestamp` column plus one column per variable (ABCD value; empty cell if its block failed). One file per day, header written once, ready for pandas or darts:
+
+```python
+import pandas as pd
+df = pd.read_csv("lecturas/lecturas_20260101.csv", parse_dates=["timestamp"], index_col="timestamp")
+```
+
+`lecturas/` stays local and git-ignored. Covered by `tests/test_csv.py` (synthetic values).
+
 ## Tests
 
 The tests use a **synthetic meter** (a fake Modbus client with made-up values), so they need neither a network nor the real device:

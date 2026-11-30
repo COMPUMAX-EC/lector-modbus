@@ -18,6 +18,7 @@ import time
 import struct
 import threading
 import configparser
+import csv
 from pymodbus.client import ModbusTcpClient
 
 from registros_pm556x import REGISTROS
@@ -303,6 +304,29 @@ def construir_reporte(ahora_iso: str, valores: dict, bloques_fallidos: list) -> 
     return "\n".join(lineas) + "\n"
 
 
+def encabezado_csv() -> list:
+    """Columnas del CSV: marca de tiempo + una columna por variable (nombre)."""
+    return ["timestamp"] + [nombre for _addr, nombre in REGISTROS_ORDENADOS]
+
+
+def construir_fila_csv(ahora_iso: str, valores: dict) -> list:
+    """Una fila de serie de tiempo (valor ABCD); celda vacía si no se pudo leer."""
+    fila = [ahora_iso]
+    for addr, _nombre in REGISTROS_ORDENADOS:
+        fila.append(valores[addr][0] if addr in valores else "")
+    return fila
+
+
+def agregar_fila_csv(ruta: str, ahora_iso: str, valores: dict) -> None:
+    """Agrega una fila al CSV diario; escribe el encabezado si el archivo es nuevo."""
+    nuevo = not os.path.exists(ruta) or os.path.getsize(ruta) == 0
+    with open(ruta, "a", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        if nuevo:
+            w.writerow(encabezado_csv())
+        w.writerow(construir_fila_csv(ahora_iso, valores))
+
+
 def main():
     dir_base = obtener_directorio_base()
     dir_lecturas = os.path.join(dir_base, "lecturas")
@@ -381,6 +405,12 @@ def main():
                     f.write(contenido)
             except OSError as e:
                 print(f"[ERROR] No se pudo escribir el archivo {nombre_archivo}: {e}")
+
+            nombre_csv = os.path.join(dir_lecturas, f"lecturas_{fecha_archivo}.csv")
+            try:
+                agregar_fila_csv(nombre_csv, ahora_iso, valores)
+            except OSError as e:
+                print(f"[ERROR] No se pudo escribir el archivo {nombre_csv}: {e}")
 
             detener_evento.wait(CONFIG["intervalo_seg"])
 
